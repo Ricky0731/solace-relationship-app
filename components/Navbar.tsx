@@ -3,22 +3,50 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { Heart, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
-import { getCurrentUser, setCurrentUser, initStore } from '@/lib/store';
+import { createClient } from '@/lib/supabase/client';
 
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
+  const supabase = createClient();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [user, setUser] = useState<{ name: string; role: string } | null>(null);
+  const [user, setUser] = useState<{ id: string; name: string; role: string } | null>(null);
 
   useEffect(() => {
-    initStore();
-    const u = getCurrentUser();
-    if (u) setUser({ name: u.name, role: u.role });
-  }, [pathname]);
+    // Get initial session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        fetchProfile(session.user.id);
+      } else {
+        setUser(null);
+      }
+    });
 
-  function handleLogout() {
-    setCurrentUser(null);
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        fetchProfile(session.user.id);
+      } else {
+        setUser(null);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [supabase]);
+
+  async function fetchProfile(userId: string) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('name, role')
+      .eq('id', userId)
+      .single();
+    if (data) {
+      setUser({ id: userId, name: data.name, role: data.role });
+    }
+  }
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
     setUser(null);
     router.push('/');
   }
