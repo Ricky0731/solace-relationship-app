@@ -1,4 +1,5 @@
 'use client';
+export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Shield, Users, CheckCircle, XCircle, Clock, User, BarChart2, ChevronRight } from 'lucide-react';
